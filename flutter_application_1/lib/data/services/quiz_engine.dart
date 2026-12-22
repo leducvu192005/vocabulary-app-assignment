@@ -12,16 +12,22 @@ class QuizEngine {
   List<QuizQuestionModel> createQuiz({
     required String topicId,
     required List<WordModel> words,
+    List<String>? wordOrder,
+    int? maxQuestionCount,
   }) {
-    final eligibleWords = words.where((word) {
+    final byId = {for (final word in words) word.id: word};
+    final ordered = wordOrder == null
+        ? words
+        : wordOrder.map((id) => byId[id]).whereType<WordModel>().toList();
+    final eligibleWords = ordered.where((word) {
       return word.word.trim().isNotEmpty &&
           (word.meaning?.trim().isNotEmpty ?? false);
-    }).toList()..shuffle(_random);
+    }).toList();
 
     final questions = <QuizQuestionModel>[];
     final usedWordIds = <String>{};
     for (final target in eligibleWords) {
-      if (questions.length == maxQuestions) break;
+      if (questions.length == (maxQuestionCount ?? maxQuestions)) break;
       if (!usedWordIds.add(target.id)) continue;
       final correctMeaning = target.meaning!.trim();
       final ownNormalizedMeaning = normalizeMeaning(correctMeaning);

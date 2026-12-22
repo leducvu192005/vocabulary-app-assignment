@@ -1,17 +1,34 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/models/quiz_question_model.dart';
+import '../data/models/word_progress.dart';
+import '../data/repositories/word_progress_repository.dart';
+import '../data/services/review_scheduler.dart';
 
 enum QuizStatus { ready, completed, insufficientData }
 
 class QuizProvider extends ChangeNotifier {
-  QuizProvider({required List<QuizQuestionModel> questions})
-    : _questions = List.unmodifiable(questions),
-      _status = questions.isEmpty
-          ? QuizStatus.insufficientData
-          : QuizStatus.ready;
+  QuizProvider({
+    required List<QuizQuestionModel> questions,
+    WordProgressRepository? progressRepository,
+    ReviewScheduler? scheduler,
+    DateTime Function()? clock,
+    DateTime? nextReviewDate,
+  }) : _questions = List.unmodifiable(questions),
+       _progressRepository = progressRepository,
+       _scheduler = scheduler ?? ReviewScheduler(),
+       _clock = clock ?? DateTime.now,
+       nextReviewDate = nextReviewDate,
+       _status = questions.isEmpty
+           ? QuizStatus.insufficientData
+           : QuizStatus.ready;
 
   final List<QuizQuestionModel> _questions;
+  final WordProgressRepository? _progressRepository;
+  final ReviewScheduler _scheduler;
+  final DateTime Function() _clock;
+  final DateTime? nextReviewDate;
+  final Map<String, WordProgress> _progress = {};
   QuizStatus _status;
   int _currentIndex = 0;
   String? _selectedAnswer;
@@ -40,8 +57,20 @@ class QuizProvider extends ChangeNotifier {
     if (currentQuestion!.isCorrect(answer)) {
       _score++;
     } else {
-      _mistakes.add(QuizMistake(question: currentQuestion!, selectedAnswer: answer));
+      _mistakes.add(
+        QuizMistake(question: currentQuestion!, selectedAnswer: answer),
+      );
     }
+    final question = currentQuestion!;
+    final reviewedAt = _clock();
+    final updated = _scheduler.recordAnswer(
+      wordId: question.word.id,
+      current: _progress[question.word.id],
+      correct: question.isCorrect(answer),
+      reviewedAt: reviewedAt,
+    );
+    _progress[question.word.id] = updated;
+    _progressRepository?.save(updated);
     notifyListeners();
   }
 

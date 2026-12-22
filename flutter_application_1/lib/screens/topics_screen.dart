@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../app/app_colors.dart';
 import '../data/services/quiz_engine.dart';
+import '../data/services/review_scheduler.dart';
+import '../data/repositories/word_progress_repository.dart';
 import '../providers/quiz_provider.dart';
 import '../providers/topic_list_provider.dart';
 import 'quiz_screen.dart';
@@ -292,21 +294,95 @@ class _TopicsScreenState extends State<TopicsScreen> {
     };
   }
 
-  void _openTopic(TopicListItem item) {
+  Future<void> _openTopic(TopicListItem item) async {
     final topicProvider = context.read<TopicListProvider>();
+    final progressRepository = WordProgressRepository();
+    final progress = await progressRepository.loadAll();
+    if (!mounted) return;
+    final now = DateTime.now();
+    final scheduler = ReviewScheduler();
+    final topicWords = topicProvider.words
+        .where((word) => word.topicId == item.topic.id)
+        .toList(growable: false);
+    final ordered = scheduler.orderWords(
+      words: topicWords,
+      progress: progress,
+      today: now,
+    );
+    final dueCount = topicWords.where((word) {
+      final item = progress[word.id];
+      return item != null &&
+          !DateTime(
+            item.nextReviewDate.year,
+            item.nextReviewDate.month,
+            item.nextReviewDate.day,
+          ).isAfter(DateTime(now.year, now.month, now.day));
+    }).length;
+    final candidateWords = ordered
+        .take(
+          dueCount +
+              (topicWords.length -
+                  progress.keys
+                      .where((id) => topicWords.any((word) => word.id == id))
+                      .length),
+        )
+        .toList();
+    final hasFresh = topicWords.any((word) => !progress.containsKey(word.id));
+    if (ordered.isEmpty && !hasFresh) {
+      final next = scheduler.nextReviewDate(progress, today: now);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              _NextReviewScreen(topicName: item.topic.name, date: next),
+        ),
+      );
+      return;
+    }
     final questions = QuizEngine().createQuiz(
       topicId: item.topic.id,
-      words: topicProvider.words,
+      words: [
+        ...topicProvider.words.where((word) => word.topicId != item.topic.id),
+        ...candidateWords,
+      ],
+      wordOrder: candidateWords.map((word) => word.id).toList(),
+      maxQuestionCount: candidateWords.length,
     );
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChangeNotifierProvider(
-          create: (_) => QuizProvider(questions: questions),
+          create: (_) => QuizProvider(
+            questions: questions,
+            progressRepository: progressRepository,
+            scheduler: scheduler,
+          ),
           child: QuizScreen(topicName: item.topic.name),
         ),
       ),
     );
+    if (mounted) await topicProvider.load();
   }
+}
+
+class _NextReviewScreen extends StatelessWidget {
+  const _NextReviewScreen({required this.topicName, required this.date});
+  final String topicName;
+  final DateTime? date;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(topicName)),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          date == null
+              ? 'Chưa đến thời gian ôn tập.'
+              : 'Chưa đến thời gian ôn tập. Ngày ôn tập tiếp theo: ${date!.day.toString().padLeft(2, '0')}/${date!.month.toString().padLeft(2, '0')}/${date!.year}.',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ),
+  );
 }
 
 class _WelcomeHeader extends StatelessWidget {
