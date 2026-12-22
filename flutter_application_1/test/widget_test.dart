@@ -10,6 +10,9 @@ import 'package:flutter_application_1/data/datasources/local_vocabulary_data_sou
 import 'package:flutter_application_1/data/datasources/remote_vocabulary_data_source.dart';
 import 'package:flutter_application_1/data/repositories/vocabulary_repository.dart';
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/providers/quiz_provider.dart';
+import 'package:flutter_application_1/screens/quiz_screen.dart';
+import 'package:provider/provider.dart';
 
 class _FakeRepository extends VocabularyRepository {
   _FakeRepository(this._result)
@@ -25,9 +28,7 @@ class _FakeRepository extends VocabularyRepository {
 }
 
 void main() {
-  testWidgets('shows loading then topic counts and opens placeholder', (
-    tester,
-  ) async {
+  testWidgets('opens quiz, accepts one answer, then advances', (tester) async {
     final completer = Completer<VocabularyModel>();
     await tester.pumpWidget(
       DevWorldVocabularyApp(repository: _FakeRepository(completer.future)),
@@ -40,12 +41,19 @@ void main() {
         words: [
           WordModel(id: 'w1', topicId: 't1', word: 'ticket', meaning: 'vé'),
           WordModel(id: 'w2', topicId: 't1', word: 'station', meaning: 'ga'),
+          WordModel(
+            id: 'w3',
+            topicId: 't1',
+            word: 'hotel',
+            meaning: 'khách sạn',
+          ),
+          WordModel(id: 'w4', topicId: 't1', word: 'map', meaning: 'bản đồ'),
         ],
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Travel'), findsOneWidget);
-    expect(find.text('2 từ vựng'), findsOneWidget);
+    expect(find.text('4 từ vựng'), findsOneWidget);
     expect(find.text('Hành trình học tập'), findsOneWidget);
     expect(find.text('0%'), findsWidgets);
 
@@ -53,7 +61,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Travel'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Bạn đã chọn chủ đề'), findsOneWidget);
+    expect(find.text('1/4'), findsOneWidget);
+    final quiz = Provider.of<QuizProvider>(
+      tester.element(find.byType(QuizScreen)),
+      listen: false,
+    );
+    expect(find.text(quiz.currentQuestion!.word.word), findsOneWidget);
+    await tester.tap(find.text(quiz.currentQuestion!.correctMeaning));
+    await tester.pumpAndSettle();
+    expect(find.text('Chính xác! Làm tốt lắm 🎉'), findsOneWidget);
+    await tester.tap(find.text('Câu tiếp theo'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/4'), findsOneWidget);
   });
 
   testWidgets('shows empty state when there are no topics', (tester) async {

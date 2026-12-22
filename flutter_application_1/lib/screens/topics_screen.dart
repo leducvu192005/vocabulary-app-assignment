@@ -1,20 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../app/app_colors.dart';
+import '../data/services/quiz_engine.dart';
+import '../providers/quiz_provider.dart';
 import '../providers/topic_list_provider.dart';
-import 'topic_placeholder_screen.dart';
+import 'quiz_screen.dart';
 
 const _topicPalettes = [
-  _TopicPalette(Color(0xFFE8EAFE), Color(0xFF565BB0), Icons.forum_rounded),
-  _TopicPalette(Color(0xFFFFE8E2), Color(0xFFB95E4D), Icons.restaurant_rounded),
   _TopicPalette(
-    Color(0xFFE3F1FF),
-    Color(0xFF397DB9),
+    AppColors.primaryLight,
+    AppColors.primary,
+    Icons.menu_book_rounded,
+  ),
+  _TopicPalette(
+    AppColors.primaryLight,
+    AppColors.primary,
+    Icons.restaurant_rounded,
+  ),
+  _TopicPalette(
+    AppColors.primaryLight,
+    AppColors.primary,
     Icons.flight_takeoff_rounded,
   ),
-  _TopicPalette(Color(0xFFFFF1D9), Color(0xFF9D752B), Icons.work_rounded),
-  _TopicPalette(Color(0xFFE4F3E8), Color(0xFF45805A), Icons.school_rounded),
-  _TopicPalette(Color(0xFFF4E8F7), Color(0xFF885794), Icons.home_rounded),
+  _TopicPalette(AppColors.primaryLight, AppColors.primary, Icons.work_rounded),
+  _TopicPalette(
+    AppColors.primaryLight,
+    AppColors.primary,
+    Icons.school_rounded,
+  ),
+  _TopicPalette(AppColors.primaryLight, AppColors.primary, Icons.cloud_rounded),
 ];
 
 class _TopicPalette {
@@ -35,10 +50,9 @@ class TopicsScreen extends StatefulWidget {
 class _TopicsScreenState extends State<TopicsScreen> {
   static const _categories = [
     'Tất cả',
-    'Cơ bản',
-    'Giao tiếp',
-    'Công việc',
-    'Du lịch',
+    'Chưa bắt đầu',
+    'Đang học',
+    'Đã hoàn thành',
   ];
   final _searchController = TextEditingController();
   String _query = '';
@@ -61,7 +75,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<TopicListProvider>();
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F8FC),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -110,7 +124,15 @@ class _TopicsScreenState extends State<TopicsScreen> {
           final matchesQuery = item.topic.name.toLowerCase().contains(
             normalizedQuery,
           );
-          final matchesCategory = _matchesCategory(item.topic.name, _category);
+          final matchesCategory = switch (_category) {
+            'Tất cả' => true,
+            'Chưa bắt đầu' => item.learnedCount == 0,
+            'Đang học' =>
+              item.learnedCount > 0 && item.learnedCount < item.wordCount,
+            'Đã hoàn thành' =>
+              item.wordCount > 0 && item.learnedCount == item.wordCount,
+            _ => true,
+          };
           return matchesQuery && matchesCategory;
         })
         .toList(growable: false);
@@ -134,26 +156,46 @@ class _TopicsScreenState extends State<TopicsScreen> {
         ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: _SearchField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value),
-              onFilter: () {
-                final next =
-                    (_categories.indexOf(_category) + 1) % _categories.length;
-                setState(() => _category = _categories[next]);
-              },
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Text(
+              'Chủ đề học tập',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              'Khám phá chủ đề',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: const Color(0xFF27283A),
-                fontWeight: FontWeight.w800,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _query = value),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Tìm chủ đề',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Xóa tìm kiếm',
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                filled: true,
+                fillColor: AppColors.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
               ),
             ),
           ),
@@ -173,17 +215,15 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   label: Text(category),
                   selected: selected,
                   onSelected: (_) => setState(() => _category = category),
-                  selectedColor: const Color(0xFFE8EAFE),
-                  backgroundColor: Colors.white,
+                  selectedColor: AppColors.primaryLight,
+                  backgroundColor: AppColors.surface,
                   side: BorderSide(
-                    color: selected
-                        ? const Color(0xFF565BB0)
-                        : const Color(0xFFE9E8EF),
+                    color: selected ? AppColors.primary : AppColors.border,
                   ),
                   labelStyle: TextStyle(
                     color: selected
-                        ? const Color(0xFF444A9F)
-                        : const Color(0xFF696A78),
+                        ? AppColors.primaryDark
+                        : AppColors.textSecondary,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 );
@@ -209,10 +249,10 @@ class _TopicsScreenState extends State<TopicsScreen> {
                 return SliverGrid.builder(
                   itemCount: items.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: wide ? 3 : 2,
+                    crossAxisCount: wide ? 3 : 1,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    mainAxisExtent: 184,
+                    mainAxisExtent: 204,
                   ),
                   itemBuilder: (context, index) {
                     final item = items[index];
@@ -253,9 +293,17 @@ class _TopicsScreenState extends State<TopicsScreen> {
   }
 
   void _openTopic(TopicListItem item) {
+    final topicProvider = context.read<TopicListProvider>();
+    final questions = QuizEngine().createQuiz(
+      topicId: item.topic.id,
+      words: topicProvider.words,
+    );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => TopicPlaceholderScreen(topicName: item.topic.name),
+        builder: (_) => ChangeNotifierProvider(
+          create: (_) => QuizProvider(questions: questions),
+          child: QuizScreen(topicName: item.topic.name),
+        ),
       ),
     );
   }
@@ -264,12 +312,6 @@ class _TopicsScreenState extends State<TopicsScreen> {
 class _WelcomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12
-        ? 'Chào buổi sáng'
-        : hour < 18
-        ? 'Chào buổi chiều'
-        : 'Chào buổi tối';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Row(
@@ -279,27 +321,18 @@ class _WelcomeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$greeting 👋',
+                  'DevWorld',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: const Color(0xFF27283A),
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 5),
                 const Text(
-                  'Hôm nay mình học thêm vài từ mới nhé!',
-                  style: TextStyle(color: Color(0xFF777989)),
+                  'Cùng học thêm một chút mỗi ngày.',
+                  style: TextStyle(color: AppColors.textSecondary),
                 ),
               ],
-            ),
-          ),
-          const CircleAvatar(
-            radius: 25,
-            backgroundColor: Color(0xFFE8EAFE),
-            child: Icon(
-              Icons.person_rounded,
-              size: 28,
-              color: Color(0xFF565BB0),
             ),
           ),
         ],
@@ -324,116 +357,63 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF555BB0), Color(0xFF7779CF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26555BB0),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'Hành trình học tập',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.auto_stories_outlined,
+                  color: AppColors.primary,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: const Row(
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      color: Color(0xFFFFD17A),
-                      size: 18,
-                    ),
-                    SizedBox(width: 4),
                     Text(
-                      'Bắt đầu hôm nay',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      'Tiến trình học',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      '$learned / $total từ đã học',
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],
+                ),
+              ),
+              Text(
+                '${(progress * 100).round()}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              _ProgressStat(value: '$learned', label: 'Từ đã học'),
-              const SizedBox(width: 24),
-              _ProgressStat(value: '$total', label: 'Từ khả dụng'),
-            ],
-          ),
-          const SizedBox(height: 15),
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 7,
-                    backgroundColor: Colors.white.withValues(alpha: 0.25),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFFFFD17A),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '${(progress * 100).round()}%',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onContinue,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Tiếp tục học'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF4F55A7),
-                minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(fontWeight: FontWeight.w800),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 7,
+              backgroundColor: AppColors.primaryLight,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.primary,
               ),
             ),
           ),
@@ -456,7 +436,7 @@ class _ProgressStat extends StatelessWidget {
       Text(
         value,
         style: const TextStyle(
-          color: Colors.white,
+          color: AppColors.surface,
           fontWeight: FontWeight.w800,
           fontSize: 22,
         ),
@@ -464,7 +444,7 @@ class _ProgressStat extends StatelessWidget {
       Text(
         label,
         style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.82),
+          color: AppColors.surface.withValues(alpha: 0.82),
           fontSize: 12,
         ),
       ),
@@ -495,10 +475,10 @@ class _SearchField extends StatelessWidget {
               hintText: 'Tìm chủ đề hoặc từ vựng…',
               prefixIcon: const Icon(
                 Icons.search_rounded,
-                color: Color(0xFF777989),
+                color: AppColors.textSecondary,
               ),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: AppColors.surface,
               contentPadding: const EdgeInsets.symmetric(vertical: 15),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
@@ -506,12 +486,12 @@ class _SearchField extends StatelessWidget {
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: Color(0xFFEAEAF1)),
+                borderSide: const BorderSide(color: AppColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
                 borderSide: const BorderSide(
-                  color: Color(0xFF696FC1),
+                  color: AppColors.primaryDark,
                   width: 1.5,
                 ),
               ),
@@ -525,8 +505,8 @@ class _SearchField extends StatelessWidget {
             onPressed: onFilter,
             icon: const Icon(Icons.tune_rounded),
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFFE8EAFE),
-              foregroundColor: const Color(0xFF565BB0),
+              backgroundColor: AppColors.primaryLight,
+              foregroundColor: AppColors.primary,
               minimumSize: const Size(52, 52),
             ),
           ),
@@ -554,99 +534,86 @@ class _TopicTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = words == 0 ? 0.0 : (learned / words).clamp(0.0, 1.0);
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFEDEDF3)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0D252445),
-                blurRadius: 13,
-                offset: Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: palette.background,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(
-                      palette.icon,
-                      color: palette.foreground,
-                      size: 23,
-                    ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const Spacer(),
-                  Icon(
-                    Icons.arrow_outward_rounded,
-                    color: palette.foreground,
-                    size: 19,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 11),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF2D2E40),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
+                  child: Icon(_topicIcon(title), color: AppColors.primary),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$words từ vựng',
-                style: const TextStyle(color: Color(0xFF777989), fontSize: 12),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 5,
-                        backgroundColor: palette.background,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          palette.foreground,
-                        ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                    ),
+                      const SizedBox(height: 3),
+                      Text(
+                        words == 0
+                            ? '0 từ khả dụng · Chưa có từ để học'
+                            : '$words từ vựng · $learned đã học',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 7),
-                  Text(
-                    '${(progress * 100).round()}%',
-                    style: TextStyle(
-                      color: palette.foreground,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 35),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                label: Text(
+                  words == 0 ? 'Chưa có từ khả dụng' : 'Bắt đầu kiểm tra',
+                ),
+                icon: words == 0 ? null : const Icon(Icons.play_arrow_rounded),
+                onPressed: words == 0 ? null : onTap,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  IconData _topicIcon(String name) {
+    final value = name.toLowerCase();
+    if (value.contains('food') ||
+        value.contains('ăn') ||
+        value.contains('restaurant'))
+      return Icons.restaurant_outlined;
+    if (value.contains('travel') || value.contains('du lịch'))
+      return Icons.flight_outlined;
+    if (value.contains('school') ||
+        value.contains('education') ||
+        value.contains('trường'))
+      return Icons.school_outlined;
+    if (value.contains('work') ||
+        value.contains('business') ||
+        value.contains('công việc'))
+      return Icons.work_outline;
+    if (value.contains('weather') || value.contains('thời tiết'))
+      return Icons.cloud_outlined;
+    return Icons.menu_book_outlined;
   }
 }
 
@@ -658,7 +625,11 @@ class _LoadingState extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.auto_stories_rounded, size: 42, color: Color(0xFF696FC1)),
+        Icon(
+          Icons.auto_stories_rounded,
+          size: 42,
+          color: AppColors.primaryDark,
+        ),
         SizedBox(height: 16),
         CircularProgressIndicator(),
         SizedBox(height: 12),
@@ -692,10 +663,10 @@ class _MessageState extends StatelessWidget {
             width: 96,
             height: 96,
             decoration: const BoxDecoration(
-              color: Color(0xFFE8EAFE),
+              color: AppColors.primaryLight,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 44, color: const Color(0xFF565BB0)),
+            child: Icon(icon, size: 44, color: AppColors.primary),
           ),
           const SizedBox(height: 20),
           Text(
@@ -708,7 +679,10 @@ class _MessageState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF777989), height: 1.45),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
           ),
           if (action != null) ...[const SizedBox(height: 20), action!],
         ],
@@ -724,8 +698,8 @@ class _BottomNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFEAEAF1))),
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 4),
       child: Row(
@@ -767,7 +741,7 @@ class _NavItem extends StatelessWidget {
         children: [
           Icon(
             icon,
-            color: selected ? const Color(0xFF565BB0) : const Color(0xFF9A9BA8),
+            color: selected ? AppColors.primary : AppColors.textSecondary,
             size: 23,
           ),
           const SizedBox(height: 3),
@@ -776,9 +750,7 @@ class _NavItem extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? const Color(0xFF565BB0)
-                  : const Color(0xFF777989),
+              color: selected ? AppColors.primary : AppColors.textSecondary,
             ),
           ),
         ],

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'data/datasources/local_vocabulary_data_source.dart';
+import 'app/app_theme.dart';
 import 'data/datasources/remote_vocabulary_data_source.dart';
 import 'data/repositories/vocabulary_repository.dart';
 import 'providers/topic_list_provider.dart';
@@ -26,10 +27,7 @@ class DevWorldVocabularyApp extends StatelessWidget {
       create: (_) => TopicListProvider(repository),
       child: MaterialApp(
         title: 'DevWorld Vocabulary',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3457D5)),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.light,
         home: const TopicsScreen(),
       ),
     );
