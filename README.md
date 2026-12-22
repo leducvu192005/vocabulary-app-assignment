@@ -4,7 +4,7 @@
 
 ## Video demo
 
-[Xem video demo trên YouTube](https://youtu.be/rpcgYyvEilc)
+[Xem video demo trên YouTube](https://youtu.be/1bgFeO-BLzQ)
 
 ## Yêu cầu môi trường
 
