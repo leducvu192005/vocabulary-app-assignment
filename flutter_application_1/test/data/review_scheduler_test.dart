@@ -40,6 +40,32 @@ void main() {
     },
   );
 
+  test('uses the calendar-day interval for every box and marks boxes four and five learned', () {
+    const intervals = [1, 2, 4, 7, 14];
+    for (var box = 1; box <= 5; box++) {
+      final result = scheduler.recordAnswer(
+        wordId: 'w',
+        current: WordProgress(wordId: 'w', box: box, nextReviewDate: date(2)),
+        correct: true,
+        reviewedAt: DateTime(2026, 1, 10, 23, 58),
+      );
+      expect(result.box, box == 5 ? 5 : box + 1);
+      expect(
+        result.nextReviewDate,
+        DateTime(2026, 1, 10).add(Duration(days: intervals[result.box - 1])),
+      );
+      expect(result.isLearned, result.box >= 4);
+    }
+    final wrong = scheduler.recordAnswer(
+      wordId: 'w',
+      current: WordProgress(wordId: 'w', box: 5, nextReviewDate: date(1)),
+      correct: false,
+      reviewedAt: DateTime(2026, 1, 10, 23, 58),
+    );
+    expect(wrong.box, 1);
+    expect(wrong.nextReviewDate, date(11));
+  });
+
   test('orders overdue oldest first, due today next, fresh in JSON order and stable ties', () {
     final words = [
       word('tie-a'),

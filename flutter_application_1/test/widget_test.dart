@@ -6,12 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application_1/data/models/topic_model.dart';
 import 'package:flutter_application_1/data/models/vocabulary_model.dart';
 import 'package:flutter_application_1/data/models/word_model.dart';
+import 'package:flutter_application_1/data/models/word_progress.dart';
 import 'package:flutter_application_1/data/datasources/local_vocabulary_data_source.dart';
 import 'package:flutter_application_1/data/datasources/remote_vocabulary_data_source.dart';
 import 'package:flutter_application_1/data/repositories/vocabulary_repository.dart';
+import 'package:flutter_application_1/data/repositories/word_progress_repository.dart';
 import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/providers/quiz_provider.dart';
 import 'package:flutter_application_1/screens/quiz_screen.dart';
+import 'package:flutter_application_1/screens/review_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,7 +58,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Travel'), findsOneWidget);
-    expect(find.text('4 từ vựng · 0 đã học'), findsOneWidget);
+    expect(find.text('4 từ vựng'), findsOneWidget);
+    expect(find.text('Đã học'), findsOneWidget);
+    expect(find.text('Đang học'), findsOneWidget);
+    expect(find.text('Chưa học'), findsOneWidget);
+    expect(find.text('Chưa bắt đầu'), findsNothing);
+    expect(find.text('Đã hoàn thành'), findsNothing);
     expect(find.text('0%'), findsWidgets);
 
     await tester.ensureVisible(find.text('Travel'));
@@ -88,6 +96,103 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chưa có chủ đề nào'), findsOneWidget);
   });
+
+  testWidgets(
+    'bottom navigation switches home and review tabs without a back route',
+    (tester) async {
+      await tester.pumpWidget(
+        DevWorldVocabularyApp(
+          repository: _FakeRepository(
+            Future.value(
+              const VocabularyModel(
+                topics: [TopicModel(id: 't1', name: 'Travel')],
+                words: [
+                  WordModel(
+                    id: 'w1',
+                    topicId: 't1',
+                    word: 'ticket',
+                    meaning: 'vé',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ôn tập'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewScreen), findsOneWidget);
+      expect(find.text('Trang chủ'), findsOneWidget);
+      expect(find.text('Đã lưu'), findsNothing);
+      expect(find.text('Hồ sơ'), findsNothing);
+      expect(find.byTooltip('Back'), findsNothing);
+
+      await tester.tap(find.text('Trang chủ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewScreen), findsNothing);
+      expect(find.text('Travel'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'home progress separates learned, in-progress and never-reviewed words',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final progress = WordProgressRepository();
+      await progress.save(
+        WordProgress(
+          wordId: 'learned',
+          box: 4,
+          nextReviewDate: DateTime(2026, 1, 2),
+        ),
+      );
+      await progress.save(
+        WordProgress(
+          wordId: 'studying',
+          box: 2,
+          nextReviewDate: DateTime(2026, 1, 3),
+        ),
+      );
+      await tester.pumpWidget(
+        DevWorldVocabularyApp(
+          repository: _FakeRepository(
+            Future.value(
+              const VocabularyModel(
+                topics: [TopicModel(id: 't', name: 'Topic')],
+                words: [
+                  WordModel(
+                    id: 'learned',
+                    topicId: 't',
+                    word: 'one',
+                    meaning: 'một',
+                  ),
+                  WordModel(
+                    id: 'studying',
+                    topicId: 't',
+                    word: 'two',
+                    meaning: 'hai',
+                  ),
+                  WordModel(
+                    id: 'new',
+                    topicId: 't',
+                    word: 'three',
+                    meaning: 'ba',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('3 từ vựng'), findsOneWidget);
+      expect(find.text('Đã học'), findsOneWidget);
+      expect(find.text('Đang học'), findsOneWidget);
+      expect(find.text('Chưa học'), findsOneWidget);
+      expect(find.text('1'), findsNWidgets(3));
+    },
+  );
 
   testWidgets('shows topics with zero available words', (tester) async {
     await tester.pumpWidget(

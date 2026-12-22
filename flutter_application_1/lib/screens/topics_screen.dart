@@ -8,6 +8,7 @@ import '../data/repositories/word_progress_repository.dart';
 import '../providers/quiz_provider.dart';
 import '../providers/topic_list_provider.dart';
 import 'quiz_screen.dart';
+import 'review_screen.dart';
 
 const _topicPalettes = [
   _TopicPalette(
@@ -50,15 +51,9 @@ class TopicsScreen extends StatefulWidget {
 }
 
 class _TopicsScreenState extends State<TopicsScreen> {
-  static const _categories = [
-    'Tất cả',
-    'Chưa bắt đầu',
-    'Đang học',
-    'Đã hoàn thành',
-  ];
   final _searchController = TextEditingController();
   String _query = '';
-  String _category = 'Tất cả';
+  bool _showReview = false;
 
   @override
   void initState() {
@@ -82,28 +77,35 @@ class _TopicsScreenState extends State<TopicsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: switch (provider.status) {
-                TopicListStatus.loading => const _LoadingState(),
-                TopicListStatus.empty => const _MessageState(
-                  icon: Icons.auto_stories_rounded,
-                  title: 'Chưa có chủ đề nào',
-                  message: 'Các chủ đề mới sẽ xuất hiện ở đây.',
-                ),
-                TopicListStatus.error => _MessageState(
-                  icon: Icons.cloud_off_rounded,
-                  title: 'Chưa tải được chủ đề',
-                  message:
-                      provider.errorMessage ?? 'Đã xảy ra lỗi khi tải dữ liệu.',
-                  action: FilledButton.icon(
-                    onPressed: provider.load,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Thử lại'),
-                  ),
-                ),
-                TopicListStatus.success => _buildHome(provider),
-              },
+              child: _showReview
+                  ? const ReviewScreen(showBottomNavigation: false)
+                  : switch (provider.status) {
+                      TopicListStatus.loading => const _LoadingState(),
+                      TopicListStatus.empty => const _MessageState(
+                        icon: Icons.auto_stories_rounded,
+                        title: 'Chưa có chủ đề nào',
+                        message: 'Các chủ đề mới sẽ xuất hiện ở đây.',
+                      ),
+                      TopicListStatus.error => _MessageState(
+                        icon: Icons.cloud_off_rounded,
+                        title: 'Chưa tải được chủ đề',
+                        message:
+                            provider.errorMessage ??
+                            'Đã xảy ra lỗi khi tải dữ liệu.',
+                        action: FilledButton.icon(
+                          onPressed: provider.load,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Thử lại'),
+                        ),
+                      ),
+                      TopicListStatus.success => _buildHome(provider),
+                    },
             ),
-            const _BottomNavigation(),
+            _BottomNavigation(
+              reviewSelected: _showReview,
+              onHome: () => setState(() => _showReview = false),
+              onReview: () => setState(() => _showReview = true),
+            ),
           ],
         ),
       ),
@@ -111,32 +113,23 @@ class _TopicsScreenState extends State<TopicsScreen> {
   }
 
   Widget _buildHome(TopicListProvider provider) {
-    final learned = provider.items.fold<int>(
-      0,
-      (sum, item) => sum + item.learnedCount,
-    );
-    final total = provider.items.fold<int>(
-      0,
-      (sum, item) => sum + item.wordCount,
-    );
+    final total = provider.words.length;
+    final learned = provider.words
+        .where((word) => provider.progress[word.id]?.isLearned ?? false)
+        .length;
+    final studying = provider.words.where((word) {
+      final box = provider.progress[word.id]?.box;
+      return box != null && box < 4;
+    }).length;
+    final notStarted = provider.words
+        .where((word) => !provider.progress.containsKey(word.id))
+        .length;
     final progress = total == 0 ? 0.0 : (learned / total).clamp(0.0, 1.0);
     final normalizedQuery = _query.trim().toLowerCase();
     final items = provider.items
-        .where((item) {
-          final matchesQuery = item.topic.name.toLowerCase().contains(
-            normalizedQuery,
-          );
-          final matchesCategory = switch (_category) {
-            'Tất cả' => true,
-            'Chưa bắt đầu' => item.learnedCount == 0,
-            'Đang học' =>
-              item.learnedCount > 0 && item.learnedCount < item.wordCount,
-            'Đã hoàn thành' =>
-              item.wordCount > 0 && item.learnedCount == item.wordCount,
-            _ => true,
-          };
-          return matchesQuery && matchesCategory;
-        })
+        .where(
+          (item) => item.topic.name.toLowerCase().contains(normalizedQuery),
+        )
         .toList(growable: false);
 
     return CustomScrollView(
@@ -148,11 +141,10 @@ class _TopicsScreenState extends State<TopicsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 2, 20, 18),
             child: _ProgressCard(
               learned: learned,
+              studying: studying,
+              notStarted: notStarted,
               total: total,
               progress: progress,
-              onContinue: provider.items.isEmpty
-                  ? null
-                  : () => _openTopic(provider.items.first),
             ),
           ),
         ),
@@ -202,37 +194,6 @@ class _TopicsScreenState extends State<TopicsScreen> {
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: 56,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              scrollDirection: Axis.horizontal,
-              itemCount: _categories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final category = _categories[index];
-                final selected = category == _category;
-                return ChoiceChip(
-                  label: Text(category),
-                  selected: selected,
-                  onSelected: (_) => setState(() => _category = category),
-                  selectedColor: AppColors.primaryLight,
-                  backgroundColor: AppColors.surface,
-                  side: BorderSide(
-                    color: selected ? AppColors.primary : AppColors.border,
-                  ),
-                  labelStyle: TextStyle(
-                    color: selected
-                        ? AppColors.primaryDark
-                        : AppColors.textSecondary,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
         if (items.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
@@ -272,26 +233,6 @@ class _TopicsScreenState extends State<TopicsScreen> {
           ),
       ],
     );
-  }
-
-  bool _matchesCategory(String name, String category) {
-    if (category == 'Tất cả' || category == 'Cơ bản') return true;
-    final topic = name.toLowerCase();
-    return switch (category) {
-      'Giao tiếp' =>
-        topic.contains('communication') ||
-            topic.contains('daily') ||
-            topic.contains('conversation'),
-      'Công việc' =>
-        topic.contains('work') ||
-            topic.contains('business') ||
-            topic.contains('job'),
-      'Du lịch' =>
-        topic.contains('travel') ||
-            topic.contains('journey') ||
-            topic.contains('tour'),
-      _ => true,
-    };
   }
 
   Future<void> _openTopic(TopicListItem item) async {
@@ -420,15 +361,17 @@ class _WelcomeHeader extends StatelessWidget {
 class _ProgressCard extends StatelessWidget {
   const _ProgressCard({
     required this.learned,
+    required this.studying,
+    required this.notStarted,
     required this.total,
     required this.progress,
-    required this.onContinue,
   });
 
   final int learned;
+  final int studying;
+  final int notStarted;
   final int total;
   final double progress;
-  final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +409,7 @@ class _ProgressCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
-                      '$learned / $total từ đã học',
+                      '$total từ vựng',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],
@@ -477,6 +420,32 @@ class _ProgressCard extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _ProgressMetric(
+                  label: 'Đã học',
+                  count: learned,
+                  color: AppColors.success,
+                ),
+              ),
+              Expanded(
+                child: _ProgressMetric(
+                  label: 'Đang học',
+                  count: studying,
+                  color: AppColors.primary,
+                ),
+              ),
+              Expanded(
+                child: _ProgressMetric(
+                  label: 'Chưa học',
+                  count: notStarted,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
@@ -499,97 +468,35 @@ class _ProgressCard extends StatelessWidget {
   }
 }
 
-class _ProgressStat extends StatelessWidget {
-  const _ProgressStat({required this.value, required this.label});
+class _ProgressMetric extends StatelessWidget {
+  const _ProgressMetric({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
 
-  final String value;
   final String label;
+  final int count;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        value,
-        style: const TextStyle(
-          color: AppColors.surface,
+        '$count',
+        style: TextStyle(
+          color: color,
           fontWeight: FontWeight.w800,
-          fontSize: 22,
+          fontSize: 18,
         ),
       ),
       Text(
         label,
-        style: TextStyle(
-          color: AppColors.surface.withValues(alpha: 0.82),
-          fontSize: 12,
-        ),
+        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
       ),
     ],
   );
-}
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({
-    required this.controller,
-    required this.onChanged,
-    required this.onFilter,
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onFilter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            onChanged: onChanged,
-            decoration: InputDecoration(
-              hintText: 'Tìm chủ đề hoặc từ vựng…',
-              prefixIcon: const Icon(
-                Icons.search_rounded,
-                color: AppColors.textSecondary,
-              ),
-              filled: true,
-              fillColor: AppColors.surface,
-              contentPadding: const EdgeInsets.symmetric(vertical: 15),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(
-                  color: AppColors.primaryDark,
-                  width: 1.5,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Semantics(
-          label: 'Bộ lọc chủ đề',
-          child: IconButton.filledTonal(
-            onPressed: onFilter,
-            icon: const Icon(Icons.tune_rounded),
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.primaryLight,
-              foregroundColor: AppColors.primary,
-              minimumSize: const Size(52, 52),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _TopicTile extends StatelessWidget {
@@ -675,20 +582,25 @@ class _TopicTile extends StatelessWidget {
     final value = name.toLowerCase();
     if (value.contains('food') ||
         value.contains('ăn') ||
-        value.contains('restaurant'))
+        value.contains('restaurant')) {
       return Icons.restaurant_outlined;
-    if (value.contains('travel') || value.contains('du lịch'))
+    }
+    if (value.contains('travel') || value.contains('du lịch')) {
       return Icons.flight_outlined;
+    }
     if (value.contains('school') ||
         value.contains('education') ||
-        value.contains('trường'))
+        value.contains('trường')) {
       return Icons.school_outlined;
+    }
     if (value.contains('work') ||
         value.contains('business') ||
-        value.contains('công việc'))
+        value.contains('công việc')) {
       return Icons.work_outline;
-    if (value.contains('weather') || value.contains('thời tiết'))
+    }
+    if (value.contains('weather') || value.contains('thời tiết')) {
       return Icons.cloud_outlined;
+    }
     return Icons.menu_book_outlined;
   }
 }
@@ -768,7 +680,15 @@ class _MessageState extends StatelessWidget {
 }
 
 class _BottomNavigation extends StatelessWidget {
-  const _BottomNavigation();
+  const _BottomNavigation({
+    required this.reviewSelected,
+    required this.onHome,
+    required this.onReview,
+  });
+
+  final bool reviewSelected;
+  final VoidCallback onHome;
+  final VoidCallback onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -780,15 +700,19 @@ class _BottomNavigation extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: const [
+        children: [
           _NavItem(
             icon: Icons.home_rounded,
             label: 'Trang chủ',
-            selected: true,
+            selected: !reviewSelected,
+            onTap: onHome,
           ),
-          _NavItem(icon: Icons.refresh_rounded, label: 'Ôn tập'),
-          _NavItem(icon: Icons.bookmark_border_rounded, label: 'Đã lưu'),
-          _NavItem(icon: Icons.person_outline_rounded, label: 'Hồ sơ'),
+          _NavItem(
+            icon: Icons.refresh_rounded,
+            label: 'Ôn tập',
+            selected: reviewSelected,
+            onTap: onReview,
+          ),
         ],
       ),
     );
@@ -800,36 +724,42 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.label,
     this.selected = false,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     selected: selected,
     label: label,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: selected ? AppColors.primary : AppColors.textSecondary,
-            size: 23,
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
               color: selected ? AppColors.primary : AppColors.textSecondary,
+              size: 23,
             ),
-          ),
-        ],
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? AppColors.primary : AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

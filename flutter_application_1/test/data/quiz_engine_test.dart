@@ -62,6 +62,47 @@ void main() {
     );
   });
 
+  test('uses all available same-topic distractors before other topics', () {
+    final words = [
+      _word('target', 'a', 'target', 'đúng'),
+      _word('local-1', 'a', 'local one', 'cùng 1'),
+      _word('local-2', 'a', 'local two', 'cùng 2'),
+      _word('local-3', 'a', 'local three', 'cùng 3'),
+      _word('other-1', 'b', 'other one', 'khác 1'),
+      _word('other-2', 'b', 'other two', 'khác 2'),
+    ];
+    final question = QuizEngine(random: Random(8))
+        .createQuiz(
+          topicId: 'a',
+          words: words,
+          wordOrder: ['target'],
+          maxQuestionCount: 1,
+        )
+        .single;
+    expect(
+      question.options,
+      containsAll(['đúng', 'cùng 1', 'cùng 2', 'cùng 3']),
+    );
+    expect(question.options.where(question.isCorrect), hasLength(1));
+  });
+
+  test('creates only requested target words in scheduler order', () {
+    final words = [
+      _word('first', 'a', 'first', 'meaning first'),
+      _word('second', 'a', 'second', 'meaning second'),
+      _word('third', 'a', 'third', 'meaning third'),
+      _word('fourth', 'a', 'fourth', 'meaning fourth'),
+      _word('fifth', 'a', 'fifth', 'meaning fifth'),
+    ];
+    final questions = QuizEngine(random: Random(9)).createQuiz(
+      topicId: 'a',
+      words: words,
+      wordOrder: ['fourth', 'second'],
+      maxQuestionCount: 2,
+    );
+    expect(questions.map((question) => question.word.id), ['fourth', 'second']);
+  });
+
   test('does not use duplicate meanings as separate answers or the target meaning as a distractor', () {
     final words = [
       _word('target', 'a', 'hello', 'xin chào'),

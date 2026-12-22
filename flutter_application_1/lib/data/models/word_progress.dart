@@ -11,6 +11,8 @@ class WordProgress {
   final DateTime nextReviewDate;
   final DateTime? lastReviewedAt;
 
+  bool get isLearned => box >= 4;
+
   factory WordProgress.fromJson(Map<String, dynamic> json) => WordProgress(
     wordId: json['wordId'] as String,
     box: json['box'] as int,

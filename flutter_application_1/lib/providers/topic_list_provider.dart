@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/topic_model.dart';
 import '../data/models/word_model.dart';
+import '../data/models/word_progress.dart';
 import '../data/repositories/vocabulary_repository.dart';
 import '../data/repositories/word_progress_repository.dart';
 
@@ -30,11 +31,13 @@ class TopicListProvider extends ChangeNotifier {
   TopicListStatus _status = TopicListStatus.loading;
   List<TopicListItem> _items = const [];
   List<WordModel> _words = const [];
+  Map<String, WordProgress> _progress = const {};
   String? _errorMessage;
 
   TopicListStatus get status => _status;
   List<TopicListItem> get items => _items;
   List<WordModel> get words => _words;
+  Map<String, WordProgress> get progress => Map.unmodifiable(_progress);
   String? get errorMessage => _errorMessage;
 
   Future<void> load() async {
@@ -46,6 +49,7 @@ class TopicListProvider extends ChangeNotifier {
       final vocabulary = await _repository.getVocabulary();
       _words = vocabulary.words;
       final progress = await _progressRepository.loadAll();
+      _progress = progress;
       final counts = <String, int>{};
       for (final word in vocabulary.words) {
         counts.update(word.topicId, (count) => count + 1, ifAbsent: () => 1);
@@ -56,7 +60,7 @@ class TopicListProvider extends ChangeNotifier {
               (word) => word.topicId == topic.id,
             );
             final learnedCount = topicWords
-                .where((word) => (progress[word.id]?.box ?? 0) >= 4)
+                .where((word) => progress[word.id]?.isLearned ?? false)
                 .length;
             return TopicListItem(
               topic: topic,
@@ -71,6 +75,7 @@ class TopicListProvider extends ChangeNotifier {
     } catch (error) {
       _items = const [];
       _words = const [];
+      _progress = const {};
       _errorMessage = error.toString();
       _status = TopicListStatus.error;
     }

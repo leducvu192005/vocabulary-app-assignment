@@ -16,20 +16,30 @@ class WordModel {
   factory WordModel.fromJson(Map<String, dynamic> json) {
     return WordModel(
       id: _stringValue(json['id'], 'word.id'),
-      topicId: _stringValue(json['topicId'] ?? json['topic_id'], 'word.topicId'),
+      topicId: _stringValue(
+        json['topicId'] ?? json['topic_id'],
+        'word.topicId',
+      ),
       word: _stringValue(json['word'], 'word.word'),
       meaning: json['meaning'] is String ? json['meaning'] as String : null,
-      example: json['example'] is String ? (json['example'] as String).trim() : null,
+      example: json['example'] is String
+          ? (json['example'] as String).trim()
+          : null,
     );
   }
 
-  WordModel copyWith({String? word, String? meaning}) => WordModel(
-        id: id,
-        topicId: topicId,
-        word: word ?? this.word,
-        meaning: meaning ?? this.meaning,
-        example: example,
-      );
+  WordModel copyWith({
+    String? id,
+    String? topicId,
+    String? word,
+    String? meaning,
+  }) => WordModel(
+    id: id ?? this.id,
+    topicId: topicId ?? this.topicId,
+    word: word ?? this.word,
+    meaning: meaning ?? this.meaning,
+    example: example,
+  );
 }
 
 String _stringValue(Object? value, String field) {

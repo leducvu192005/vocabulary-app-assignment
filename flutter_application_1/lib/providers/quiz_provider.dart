@@ -10,21 +10,19 @@ enum QuizStatus { ready, completed, insufficientData }
 class QuizProvider extends ChangeNotifier {
   QuizProvider({
     required List<QuizQuestionModel> questions,
-    WordProgressRepository? progressRepository,
+    this.progressRepository,
     ReviewScheduler? scheduler,
     DateTime Function()? clock,
-    DateTime? nextReviewDate,
+    this.nextReviewDate,
   }) : _questions = List.unmodifiable(questions),
-       _progressRepository = progressRepository,
        _scheduler = scheduler ?? ReviewScheduler(),
        _clock = clock ?? DateTime.now,
-       nextReviewDate = nextReviewDate,
        _status = questions.isEmpty
            ? QuizStatus.insufficientData
            : QuizStatus.ready;
 
   final List<QuizQuestionModel> _questions;
-  final WordProgressRepository? _progressRepository;
+  final WordProgressRepository? progressRepository;
   final ReviewScheduler _scheduler;
   final DateTime Function() _clock;
   final DateTime? nextReviewDate;
@@ -72,7 +70,7 @@ class QuizProvider extends ChangeNotifier {
       reviewedAt: reviewedAt,
     );
     _progress[question.word.id] = updated;
-    _progressRepository?.save(updated).catchError((Object error) {
+    progressRepository?.save(updated).catchError((Object error) {
       _persistenceError = 'Không lưu được tiến độ học: $error';
       notifyListeners();
     });

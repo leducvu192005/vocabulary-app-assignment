@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 
 import '../app/app_colors.dart';
 import '../providers/quiz_provider.dart';
@@ -49,13 +50,47 @@ class QuizScreen extends StatelessWidget {
   }
 }
 
-class _QuestionBody extends StatelessWidget {
+class _QuestionBody extends StatefulWidget {
   const _QuestionBody({required this.quiz});
 
   final QuizProvider quiz;
 
   @override
+  State<_QuestionBody> createState() => _QuestionBodyState();
+}
+
+class _QuestionBodyState extends State<_QuestionBody> {
+  final FlutterTts _speech = FlutterTts();
+  bool _isSpeaking = false;
+
+  Future<void> _speak(String word) async {
+    if (word.trim().isEmpty) return;
+    try {
+      setState(() => _isSpeaking = true);
+      await _speech.setLanguage('en-US');
+      await _speech.setSpeechRate(0.45);
+      await _speech.awaitSpeakCompletion(true);
+      await _speech.speak(word);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không thể phát âm trên thiết bị này.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSpeaking = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _speech.stop();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final quiz = widget.quiz;
     final question = quiz.currentQuestion!;
     final progress = quiz.questionNumber / quiz.questionCount;
     return Padding(
@@ -123,7 +158,9 @@ class _QuestionBody extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      onPressed: () {},
+                      onPressed: _isSpeaking
+                          ? null
+                          : () => _speak(question.word.word),
                       icon: const Icon(
                         Icons.volume_up_rounded,
                         color: AppColors.primary,
@@ -411,190 +448,6 @@ class _QuizComplete extends StatelessWidget {
             ),
           ),
           child: const Text('Về danh sách chủ đề'),
-        ),
-      ],
-    );
-  }
-}
-
-class _QuizResultStat extends StatelessWidget {
-  const _QuizResultStat({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 11)),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuizMistakeAnswer extends StatelessWidget {
-  const _QuizMistakeAnswer({
-    required this.label,
-    required this.answer,
-    required this.color,
-    required this.icon,
-  });
-
-  final String label;
-  final String answer;
-  final Color color;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: color, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                answer,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ResultStat extends StatelessWidget {
-  const _ResultStat({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 25),
-          const SizedBox(height: 9),
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 11,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MistakeAnswer extends StatelessWidget {
-  const _MistakeAnswer({
-    required this.label,
-    required this.answer,
-    required this.color,
-    required this.icon,
-  });
-
-  final String label;
-  final String answer;
-  final Color color;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: color, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                answer,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );
