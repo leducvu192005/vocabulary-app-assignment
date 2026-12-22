@@ -33,7 +33,8 @@ class VocabularyRepository {
             'Không thể tải từ vựng và chưa có dữ liệu offline. ($remoteError)',
           );
         }
-        return _cleaner.clean(_remote.parse(cachedJson));
+        final cached = _cleaner.clean(_remote.parse(cachedJson));
+        return VocabularyModel(topics: cached.topics, words: cached.words, isOffline: true);
       } catch (cacheError) {
         if (cacheError is VocabularyUnavailableException) rethrow;
         throw VocabularyUnavailableException(

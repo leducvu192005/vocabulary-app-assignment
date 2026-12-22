@@ -72,25 +72,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final now = DateTime.now();
     final reviewWordsByTopic = <TopicModel, List<WordModel>>{};
     final dueCounts = <TopicModel, int>{};
-    final newCounts = <TopicModel, int>{};
     final scheduler = ReviewScheduler();
     for (final item in topics.items) {
       final topicWords = words
           .where((word) => word.topicId == item.topic.id)
           .toList();
-      final ordered = scheduler.orderWords(
+      final dueWords = scheduler.orderWords(
         words: topicWords,
         progress: _progress,
         today: now,
-      );
-      final dueCount = ordered.where((word) {
+      ).where((word) {
         final item = _progress[word.id];
         return item != null && _isDue(item, now);
-      }).length;
-      if (ordered.isNotEmpty) {
-        reviewWordsByTopic[item.topic] = ordered;
+      }).toList(growable: false);
+      if (dueWords.isNotEmpty) {
+        reviewWordsByTopic[item.topic] = dueWords;
+        final dueCount = dueWords.length;
         dueCounts[item.topic] = dueCount;
-        newCounts[item.topic] = ordered.length - dueCount;
       }
     }
 
@@ -120,7 +118,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Quiz mới và đến hạn ôn tập',
+                      'Quiz đến hạn ôn tập',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w800,
@@ -139,7 +137,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         (entry) => _DueTopicCard(
                           topic: entry.key,
                           dueCount: dueCounts[entry.key] ?? 0,
-                          newCount: newCounts[entry.key] ?? 0,
                           onTap: () =>
                               _openReviewQuiz(entry.key, entry.value, words),
                         ),
@@ -314,13 +311,11 @@ class _DueTopicCard extends StatelessWidget {
   const _DueTopicCard({
     required this.topic,
     required this.dueCount,
-    required this.newCount,
     required this.onTap,
   });
 
   final TopicModel topic;
   final int dueCount;
-  final int newCount;
   final VoidCallback onTap;
 
   @override
@@ -336,11 +331,7 @@ class _DueTopicCard extends StatelessWidget {
         topic.name,
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
-      subtitle: Text(
-        '${dueCount > 0 ? '$dueCount từ đến hạn' : ''}'
-        '${dueCount > 0 && newCount > 0 ? ' · ' : ''}'
-        '${newCount > 0 ? '$newCount từ mới' : ''}',
-      ),
+      subtitle: Text('$dueCount từ đến hạn'),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     ),
@@ -364,12 +355,12 @@ class _NoReviewsDue extends StatelessWidget {
         Icon(Icons.event_available_rounded, size: 36, color: AppColors.primary),
         SizedBox(height: 10),
         Text(
-          'Chưa có quiz mới hoặc đến hạn',
+          'Chưa có quiz đến hạn',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         SizedBox(height: 4),
         Text(
-          'Các topic sẽ xuất hiện khi có từ mới hoặc từ đến hạn ôn.',
+          'Các chủ đề sẽ xuất hiện khi có từ đến hạn ôn.',
           textAlign: TextAlign.center,
         ),
       ],

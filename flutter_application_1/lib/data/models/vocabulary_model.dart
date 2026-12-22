@@ -2,10 +2,11 @@ import 'topic_model.dart';
 import 'word_model.dart';
 
 class VocabularyModel {
-  const VocabularyModel({required this.topics, required this.words});
+  const VocabularyModel({required this.topics, required this.words, this.isOffline = false});
 
   final List<TopicModel> topics;
   final List<WordModel> words;
+  final bool isOffline;
 
   factory VocabularyModel.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'dart:async';
 
 import '../app/app_colors.dart';
 import '../data/services/quiz_engine.dart';
@@ -57,16 +58,22 @@ class _TopicsScreenState extends State<TopicsScreen> {
   String _query = '';
   bool _showReview = false;
   bool _showStatistics = false;
+  Timer? _offlineRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     final provider = context.read<TopicListProvider>();
     Future.microtask(provider.load);
+    _offlineRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      final current = context.read<TopicListProvider>();
+      if (current.isOffline) current.load(showLoading: false);
+    });
   }
 
   @override
   void dispose() {
+    _offlineRefreshTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -152,6 +159,13 @@ class _TopicsScreenState extends State<TopicsScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         SliverToBoxAdapter(child: _WelcomeHeader()),
+        if (provider.isOffline)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: _OfflineNotice(),
+            ),
+          ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 2, 20, 18),
@@ -650,6 +664,32 @@ class _LoadingState extends StatelessWidget {
         CircularProgressIndicator(),
         SizedBox(height: 12),
         Text('Đang chuẩn bị bài học…'),
+      ],
+    ),
+  );
+}
+
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    decoration: BoxDecoration(
+      color: AppColors.primaryLight,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+    ),
+    child: const Row(
+      children: [
+        Icon(Icons.cloud_off_rounded, color: AppColors.primaryDark, size: 20),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Đang ngoại tuyến · Bạn đang dùng dữ liệu đã lưu trên thiết bị.',
+            style: TextStyle(color: AppColors.primaryDark, fontSize: 13),
+          ),
+        ),
       ],
     ),
   );

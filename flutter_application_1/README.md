@@ -2,6 +2,10 @@
 
 Ứng dụng Flutter học từ vựng tiếng Anh theo chủ đề. Người học làm quiz trắc nghiệm, theo dõi tiến độ từng từ bằng spaced repetition và tiếp tục xem từ vựng đã cache khi mất mạng.
 
+## Video demo
+
+[Xem video demo trên YouTube](https://youtu.be/rpcgYyvEilc)
+
 ## Yêu cầu môi trường
 
 - Flutter 3.50.3 stable
@@ -17,7 +21,7 @@ flutter pub get
 flutter run
 ```
 
-Ứng dụng thử tải JSON mới từ server khi mở. Nếu tải hoặc parse dữ liệu server thất bại, ứng dụng dùng cache hợp lệ gần nhất. Nếu chưa có cache hợp lệ, màn hình chủ đề hiển thị lỗi và nút thử lại.
+Ứng dụng tải JSON từ server khi mở. Nếu tải hoặc parse dữ liệu server thất bại, ứng dụng dùng cache hợp lệ gần nhất và hiển thị thông báo offline. Khi đang dùng cache, app thử tải lại từ server định kỳ; nếu tải thành công, thông báo offline được ẩn. Nếu chưa có cache hợp lệ, màn hình chủ đề hiển thị lỗi và nút thử lại.
 
 ## Chạy kiểm thử
 
@@ -50,7 +54,7 @@ test/
 
 ## Vấn đề đã phát hiện và cách xử lý
 
-Phần này ghi lại các trường hợp biên quan trọng và lý do xử lý. Đây cũng là các quyết định có thể trình bày khi giải thích thiết kế assignment.
+Phần này ghi lại các trường hợp biên quan trọng và lý do xử lý.
 
 | Vấn đề | Ảnh hưởng | Cách xử lý / quyết định |
 | --- | --- | --- |
@@ -71,9 +75,9 @@ Phần này ghi lại các trường hợp biên quan trọng và lý do xử l�
 | Tên bộ lọc “Đang học” và chỉ số “đã học” không hoàn toàn cùng nghĩa | Topic có từ ở box 1–3 nhưng learnedCount vẫn bằng 0 | Các bộ lọc hiện dựa vào số từ đạt box 4–5. Điều này làm topic chỉ có từ box 1–3 vẫn thuộc “Chưa bắt đầu”; nếu sản phẩm muốn thể hiện “đã bắt đầu ôn”, cần một trạng thái khác dựa trên `lastReviewedAt` hoặc sự tồn tại của progress. |
 | Tab Ôn tập có thể được triển khai như một route mới | Xuất hiện nút back và người dùng không thấy cùng thanh tab | Trang chủ và Ôn tập dùng state chọn tab ở màn hình gốc. Chuyển tab thay nội dung; nút Trang chủ chuyển lại nội dung chủ đề, không push route. |
 | Kích thước card chủ đề trên viewport hẹp | Nội dung card có thể tràn chiều dọc | Grid dùng chiều cao card lớn hơn để chứa tiến độ và CTA; widget test kiểm tra các màn hình trạng thái chủ đề. |
-| Thống kê cần phản ánh tiến độ mà không tự tạo số liệu | Lịch sử học theo phiên không được lưu, trong khi mỗi từ chỉ giữ trạng thái tiến độ mới nhất | Trang Thống kê đếm từ đã học theo box 4–5, từ cần ôn theo ngày đến hạn và tiến độ theo chủ đề từ danh sách từ hiện tại cùng `WordProgress`. Không dựng biểu đồ lịch sử học từ dữ liệu không đủ để biết số lần học theo từng ngày. |
+| Thống kê cần phản ánh tiến độ mà không tự tạo số liệu | Mỗi từ chỉ giữ trạng thái tiến độ mới nhất | Trang Thống kê đếm từ đã học theo box 4–5, từ cần ôn theo ngày đến hạn và tiến độ theo chủ đề từ danh sách từ hiện tại cùng `WordProgress`. |
 | Kết quả quiz cần còn sau khi thoát ứng dụng | Điểm trong `QuizProvider` chỉ tồn tại trong bộ nhớ của phiên quiz | Khi quiz hoàn thành, lưu chủ đề, thời điểm, số câu đúng và tổng số câu vào `QuizHistoryRepository` bằng key riêng trong SharedPreferences. Chỉ ghi một lần cho mỗi phiên hoàn thành; trang Thống kê dùng các bản ghi này để tính tổng quiz, độ chính xác gộp theo số câu và hiển thị kết quả gần đây. |
-| Bộ lọc thời gian làm các chỉ số thay đổi nhưng lịch sử học chưa đủ dữ liệu | Có thể tạo ấn tượng rằng mọi mục đều được thống kê theo ngày dù dữ liệu không lưu từng phiên học | Trang Thống kê hiện dùng toàn bộ lịch sử quiz, bỏ bộ lọc 7/30 ngày và biểu đồ hoạt động. Các mục chưa thể tính từ dữ liệu đã lưu được ghi trạng thái chưa có dữ liệu thay vì suy đoán. |
+
 
 Các test cho data cleaning, distractor, dữ liệu thiếu, lịch ngày giả lập, persistence, offline fallback và chuyển tab nằm trong `test/`. Những giới hạn chưa được xử lý thành tính năng được liệt kê ở phần “Còn thiếu” bên dưới.
 
@@ -84,11 +88,11 @@ Các test cho data cleaning, distractor, dữ liệu thiếu, lịch ngày giả
 - Ngày ôn tập được tính theo ngày lịch của thiết bị, không dùng thời lượng 24 giờ làm thay cho ngày lịch.
 - Từ box 4–5 được tính là đã học. Quiz ôn tập chỉ chọn từ đến hạn/quá hạn, xếp từ quá hạn lâu nhất trước; từ mới chỉ được thêm khi tạo quiz học chủ đề theo scheduler.
 - Trang Thống kê dùng cùng định nghĩa box 4–5 để đếm từ đã học, và tính từ cần ôn theo `nextReviewDate` so với ngày thiết bị. Kết quả quiz được lưu riêng để có thể tổng hợp sau khi đóng/mở ứng dụng.
-- Không hiển thị biểu đồ hoạt động theo ngày hoặc bộ lọc thời gian khi dữ liệu học hiện tại chỉ giữ trạng thái gần nhất của mỗi từ; việc đó không đủ để tái dựng chính xác lịch sử theo ngày. Quiz history có timestamp riêng nên các kết quả quiz được lưu và hiển thị theo dữ liệu thực.
+- Kết quả quiz có timestamp riêng và được lưu cục bộ để trang Thống kê hiển thị dữ liệu thực sau khi ứng dụng khởi động lại.
 - Tab Trang chủ và Ôn tập đổi nội dung tại cùng màn hình gốc, không đẩy trang ôn tập lên navigation stack.
 - Các bài test truyền ngày cố định hoặc fake client để kết quả có thể lặp lại.
 
-## Tính năng 
+## Tính năng
 
 
 - Danh sách chủ đề, tìm kiếm và lọc trạng thái.
@@ -99,6 +103,13 @@ Các test cho data cleaning, distractor, dữ liệu thiếu, lịch ngày giả
 - Lưu lịch sử quiz hoàn thành cục bộ để thống kê vẫn còn sau khi ứng dụng khởi động lại.
 - Cache vocabulary offline và trang Ôn tập với tổng số từ đã học/chưa học cùng danh sách quiz đến hạn.
 - Unit test cho các nghiệp vụ chính và widget navigation.
+
+## Còn thiếu / giới hạn
+
+- Chưa có kiểm thử tự động cho việc tắt/bật Wi-Fi trên thiết bị thật; luồng offline fallback được kiểm tra bằng fake HTTP client, còn việc app tự tải lại sau khi mạng phục hồi cần xác nhận thêm trên Android/iOS.
+- Tiến độ lưu lỗi được provider bắt để tránh lỗi async không xử lý, nhưng quiz chưa hiển thị thông báo rõ cho người học khi ghi tiến độ thất bại.
+- Phát âm dùng TTS của thiết bị; giọng đọc/ngôn ngữ có thể khác nhau tùy nền tảng và cấu hình máy.
+- Cache cần được tạo ít nhất một lần khi có mạng. Nếu chưa có cache hợp lệ và server không truy cập được, app chưa thể hiển thị danh sách chủ đề offline.
 
 
 
@@ -114,4 +125,4 @@ Package trực tiếp trong `pubspec.yaml`:
 
 ## Công cụ và nguồn AI
 
-OpenAI Codex được dùng hỗ trợ đọc cấu trúc dự án, triển khai, rà soát và viết test. Nội dung và kết quả được kiểm tra lại bằng `flutter test` và `flutter analyze`.
+OpenAI Codex được dùng hỗ trợ đọc cấu trúc dự án, triển khai, rà soát và soạn tài liệu. Các test tự động được viết trong thư mục `test/`; có thể chạy lại bằng `flutter test` và `flutter analyze` như hướng dẫn ở trên.
