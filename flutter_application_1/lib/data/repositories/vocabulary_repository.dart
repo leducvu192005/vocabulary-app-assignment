@@ -15,9 +15,38 @@ class VocabularyRepository {
   final VocabularyCleaner _cleaner;
 
   Future<VocabularyModel> getVocabulary() async {
-    final rawJson = await _remote.fetchRawJson();
-    final parsed = _remote.parse(rawJson);
-    await _local.saveRawJson(rawJson);
-    return _cleaner.clean(parsed);
+    try {
+      final rawJson = await _remote.fetchRawJson();
+      final parsed = _remote.parse(rawJson);
+      // A cache write failure should not hide valid data returned by the server.
+      try {
+        await _local.saveRawJson(rawJson);
+      } catch (_) {
+        // The next launch can still try the server or an older cache.
+      }
+      return _cleaner.clean(parsed);
+    } catch (remoteError) {
+      try {
+        final cachedJson = await _local.readRawJson();
+        if (cachedJson == null) {
+          throw VocabularyUnavailableException(
+            'Không thể tải từ vựng và chưa có dữ liệu offline. ($remoteError)',
+          );
+        }
+        return _cleaner.clean(_remote.parse(cachedJson));
+      } catch (cacheError) {
+        if (cacheError is VocabularyUnavailableException) rethrow;
+        throw VocabularyUnavailableException(
+          'Không thể tải từ vựng từ server hoặc cache offline. ($remoteError; $cacheError)',
+        );
+      }
+    }
   }
+}
+
+class VocabularyUnavailableException implements Exception {
+  const VocabularyUnavailableException(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }

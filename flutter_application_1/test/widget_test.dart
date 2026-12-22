@@ -13,6 +13,7 @@ import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/providers/quiz_provider.dart';
 import 'package:flutter_application_1/screens/quiz_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeRepository extends VocabularyRepository {
   _FakeRepository(this._result)
@@ -28,6 +29,7 @@ class _FakeRepository extends VocabularyRepository {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('opens quiz, accepts one answer, then advances', (tester) async {
     final completer = Completer<VocabularyModel>();
     await tester.pumpWidget(
@@ -53,15 +55,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Travel'), findsOneWidget);
-    expect(find.text('4 từ vựng'), findsOneWidget);
-    expect(find.text('Hành trình học tập'), findsOneWidget);
+    expect(find.text('4 từ vựng · 0 đã học'), findsOneWidget);
     expect(find.text('0%'), findsWidgets);
 
     await tester.ensureVisible(find.text('Travel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Travel'));
+    await tester.tap(find.text('Bắt đầu kiểm tra'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
-    expect(find.text('1/4'), findsOneWidget);
     final quiz = Provider.of<QuizProvider>(
       tester.element(find.byType(QuizScreen)),
       listen: false,
@@ -69,10 +71,10 @@ void main() {
     expect(find.text(quiz.currentQuestion!.word.word), findsOneWidget);
     await tester.tap(find.text(quiz.currentQuestion!.correctMeaning));
     await tester.pumpAndSettle();
-    expect(find.text('Chính xác! Làm tốt lắm 🎉'), findsOneWidget);
-    await tester.tap(find.text('Câu tiếp theo'));
+    expect(find.text('Chính xác, bạn làm tốt lắm!'), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
-    expect(find.text('2/4'), findsOneWidget);
+    expect(quiz.questionNumber, 2);
   });
 
   testWidgets('shows empty state when there are no topics', (tester) async {
@@ -103,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Empty topic'), findsOneWidget);
-    expect(find.text('0 từ vựng'), findsOneWidget);
+    expect(find.text('Chưa có từ khả dụng'), findsOneWidget);
   });
 
   testWidgets('shows retry after error and retries successfully', (

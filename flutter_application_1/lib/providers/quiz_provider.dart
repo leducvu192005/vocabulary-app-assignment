@@ -29,6 +29,7 @@ class QuizProvider extends ChangeNotifier {
   final DateTime Function() _clock;
   final DateTime? nextReviewDate;
   final Map<String, WordProgress> _progress = {};
+  String? _persistenceError;
   QuizStatus _status;
   int _currentIndex = 0;
   String? _selectedAnswer;
@@ -47,6 +48,7 @@ class QuizProvider extends ChangeNotifier {
   int get incorrectCount => questionCount - _score;
   double get accuracy => questionCount == 0 ? 0 : _score / questionCount;
   List<QuizMistake> get mistakes => List.unmodifiable(_mistakes);
+  String? get persistenceError => _persistenceError;
 
   bool isSelectedAnswerCorrect(String answer) =>
       currentQuestion?.isCorrect(answer) ?? false;
@@ -70,7 +72,10 @@ class QuizProvider extends ChangeNotifier {
       reviewedAt: reviewedAt,
     );
     _progress[question.word.id] = updated;
-    _progressRepository?.save(updated);
+    _progressRepository?.save(updated).catchError((Object error) {
+      _persistenceError = 'Không lưu được tiến độ học: $error';
+      notifyListeners();
+    });
     notifyListeners();
   }
 
