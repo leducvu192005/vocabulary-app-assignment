@@ -5,7 +5,8 @@ import 'package:http/http.dart' as http;
 import '../models/vocabulary_model.dart';
 
 class RemoteVocabularyDataSource {
-  RemoteVocabularyDataSource({http.Client? client}) : _client = client ?? http.Client();
+  RemoteVocabularyDataSource({http.Client? client})
+    : _client = client ?? http.Client();
 
   static final Uri endpoint = Uri.parse(
     'https://devworldvn.com/assets/data/intern-assignment/words.json',
@@ -17,7 +18,9 @@ class RemoteVocabularyDataSource {
     try {
       response = await _client.get(endpoint);
     } on http.ClientException catch (error) {
-      throw VocabularyNetworkException('Unable to reach vocabulary server: $error');
+      throw VocabularyNetworkException(
+        'Unable to reach vocabulary server: $error',
+      );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw VocabularyHttpException(response.statusCode);
@@ -35,7 +38,8 @@ class RemoteVocabularyDataSource {
     }
   }
 
-  Future<VocabularyModel> fetchVocabulary() async => parse(await fetchRawJson());
+  Future<VocabularyModel> fetchVocabulary() async =>
+      parse(await fetchRawJson());
 }
 
 class VocabularyNetworkException implements Exception {

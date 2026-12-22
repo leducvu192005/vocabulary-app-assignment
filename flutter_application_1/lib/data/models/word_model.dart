@@ -10,7 +10,7 @@ class WordModel {
   final String id;
   final String topicId;
   final String word;
-  final String meaning;
+  final String? meaning;
   final String? example;
 
   factory WordModel.fromJson(Map<String, dynamic> json) {
@@ -18,7 +18,7 @@ class WordModel {
       id: _stringValue(json['id'], 'word.id'),
       topicId: _stringValue(json['topicId'] ?? json['topic_id'], 'word.topicId'),
       word: _stringValue(json['word'], 'word.word'),
-      meaning: _stringValue(json['meaning'], 'word.meaning'),
+      meaning: json['meaning'] is String ? json['meaning'] as String : null,
       example: json['example'] is String ? (json['example'] as String).trim() : null,
     );
   }

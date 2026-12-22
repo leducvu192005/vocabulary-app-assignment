@@ -14,9 +14,9 @@ class VocabularyCleaner {
       final id = source.id.trim();
       final topicId = source.topicId.trim();
       final word = source.word.trim();
-      final meaning = source.meaning.trim();
+      final meaning = source.meaning?.trim();
       if (id.isEmpty || seenIds.contains(id)) continue;
-      if (word.isEmpty || meaning.isEmpty || !topicIds.contains(topicId)) continue;
+      if (word.isEmpty || meaning == null || meaning.isEmpty || !topicIds.contains(topicId)) continue;
       final topicWords = seenWordsByTopic.putIfAbsent(topicId, () => <String>{});
       if (topicWords.contains(word)) continue;
 
