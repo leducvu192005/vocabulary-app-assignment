@@ -17,17 +17,31 @@ class QuizScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(topicName),
         backgroundColor: AppColors.background,
-        actions: [PopupMenuButton<String>(icon: const Icon(Icons.record_voice_over_outlined), tooltip: 'Chọn giọng đọc', itemBuilder: (_) => const [PopupMenuItem(value: 'default', child: Row(children: [Icon(Icons.check, color: AppColors.primary), SizedBox(width: 8), Text('Giọng mặc định')]))])],
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.record_voice_over_outlined),
+            tooltip: 'Chọn giọng đọc',
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'default',
+                child: Row(
+                  children: [
+                    Icon(Icons.check, color: AppColors.primary),
+                    SizedBox(width: 8),
+                    Text('Giọng mặc định'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       body: SafeArea(
         child: switch (quiz.status) {
           QuizStatus.insufficientData => _EmptyQuiz(
             onBack: () => Navigator.of(context).pop(),
           ),
-          QuizStatus.completed => _QuizComplete(
-            score: quiz.score,
-            total: quiz.questionCount,
-          ),
+          QuizStatus.completed => _QuizComplete(quiz: quiz),
           QuizStatus.ready => _QuestionBody(quiz: quiz),
         },
       ),
@@ -51,20 +65,86 @@ class _QuestionBody extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Câu ${quiz.questionNumber} / ${quiz.questionCount}', style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+              Text(
+                'Câu ${quiz.questionNumber} / ${quiz.questionCount}',
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Spacer(),
-              Text('${(progress * 100).round()}%', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+              Text(
+                '${(progress * 100).round()}%',
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: AppColors.primaryLight)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 7,
+              backgroundColor: AppColors.primaryLight,
+            ),
+          ),
           const SizedBox(height: 20),
-          Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(16)), child: Column(children: [
-          const Text('CHỌN NGHĨA ĐÚNG', style: TextStyle(color: AppColors.textSecondary, fontSize: 12, letterSpacing: 1.1, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text(question.word.word, style: const TextStyle(color: AppColors.textPrimary, fontSize: 30, fontWeight: FontWeight.w700)), IconButton(onPressed: () {}, icon: const Icon(Icons.volume_up_rounded, color: AppColors.primary))]),
-          if (question.word.example?.isNotEmpty == true) ...[const SizedBox(height: 12), Text(question.word.example!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary, fontStyle: FontStyle.italic))],
-          ])),
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  'CHỌN NGHĨA ĐÚNG',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      question.word.word,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () {},
+                      icon: const Icon(
+                        Icons.volume_up_rounded,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                if (question.word.example?.isNotEmpty == true) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    question.word.example!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
           Expanded(
             child: ListView.separated(
@@ -81,12 +161,32 @@ class _QuestionBody extends StatelessWidget {
             ),
           ),
           if (quiz.hasAnswered) ...[
-            Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(quiz.isSelectedAnswerCorrect(quiz.selectedAnswer!) ? 'Chính xác, bạn làm tốt lắm!' : 'Đáp án đúng được đánh dấu bên trên.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: quiz.isSelectedAnswerCorrect(quiz.selectedAnswer!) ? AppColors.success : AppColors.error))),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Text(
+                quiz.isSelectedAnswerCorrect(quiz.selectedAnswer!)
+                    ? 'Chính xác, bạn làm tốt lắm!'
+                    : 'Đáp án đúng được đánh dấu bên trên.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: quiz.isSelectedAnswerCorrect(quiz.selectedAnswer!)
+                      ? AppColors.success
+                      : AppColors.error,
+                ),
+              ),
+            ),
             FilledButton.icon(
               onPressed: quiz.nextQuestion,
               icon: const Icon(Icons.arrow_forward_rounded),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              label: Text(quiz.questionNumber == quiz.questionCount ? 'Xem kết quả' : 'Tiếp tục'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+              ),
+              label: Text(
+                quiz.questionNumber == quiz.questionCount
+                    ? 'Xem kết quả'
+                    : 'Tiếp tục',
+              ),
             ),
           ],
         ],
@@ -94,7 +194,6 @@ class _QuestionBody extends StatelessWidget {
     );
   }
 }
-
 
 class _AnswerTile extends StatelessWidget {
   const _AnswerTile({
@@ -148,9 +247,7 @@ class _AnswerTile extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: selected || showCorrect
-                    ? color
-                    : AppColors.border,
+                color: selected || showCorrect ? color : AppColors.border,
                 width: selected || showCorrect ? 1.5 : 1,
               ),
             ),
@@ -234,36 +331,272 @@ class _EmptyQuiz extends StatelessWidget {
 }
 
 class _QuizComplete extends StatelessWidget {
-  const _QuizComplete({required this.score, required this.total});
-  final int score;
-  final int total;
+  const _QuizComplete({required this.quiz});
+
+  final QuizProvider quiz;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('🎉', style: TextStyle(fontSize: 60)),
-          const SizedBox(height: 14),
-          Text(
-            'Hoàn thành quiz!',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+  Widget build(BuildContext context) {
+    final percentage = (quiz.accuracy * 100).round();
+
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(
+          '$percentage%',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
           ),
+        ),
+
+        const SizedBox(height: 6),
+
+        Text(
+          '${quiz.score} câu đúng · ${quiz.incorrectCount} câu sai',
+          style: const TextStyle(fontSize: 16, color: AppColors.textSecondary),
+        ),
+
+        const SizedBox(height: 24),
+
+        Text(
+          'Từ cần ôn lại',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+
+        const SizedBox(height: 4),
+
+        if (quiz.mistakes.isEmpty)
+          const Text(
+            'Không có từ sai.',
+            style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
+          )
+        else ...[
+          for (final mistake in quiz.mistakes)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                mistake.question.word.word,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(mistake.question.correctMeaning),
+            ),
+        ],
+
+        const SizedBox(height: 20),
+
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.replay),
+          label: const Text('Làm bài tiếp'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(56),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(56),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text('Về danh sách chủ đề'),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuizResultStat extends StatelessWidget {
+  const _QuizResultStat({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 24),
           const SizedBox(height: 8),
           Text(
-            'Bạn trả lời đúng $score/$total câu.',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 16),
+            value,
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
           ),
-          const SizedBox(height: 22),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Về chủ đề'),
+          const SizedBox(height: 4),
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuizMistakeAnswer extends StatelessWidget {
+  const _QuizMistakeAnswer({
+    required this.label,
+    required this.answer,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final String answer;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                answer,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResultStat extends StatelessWidget {
+  const _ResultStat({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 25),
+          const SizedBox(height: 9),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _MistakeAnswer extends StatelessWidget {
+  const _MistakeAnswer({
+    required this.label,
+    required this.answer,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final String answer;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                answer,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

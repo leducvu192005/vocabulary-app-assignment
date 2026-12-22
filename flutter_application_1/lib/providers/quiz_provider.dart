@@ -16,6 +16,7 @@ class QuizProvider extends ChangeNotifier {
   int _currentIndex = 0;
   String? _selectedAnswer;
   int _score = 0;
+  final List<QuizMistake> _mistakes = [];
 
   QuizStatus get status => _status;
   List<QuizQuestionModel> get questions => _questions;
@@ -26,6 +27,9 @@ class QuizProvider extends ChangeNotifier {
   int get score => _score;
   String? get selectedAnswer => _selectedAnswer;
   bool get hasAnswered => _selectedAnswer != null;
+  int get incorrectCount => questionCount - _score;
+  double get accuracy => questionCount == 0 ? 0 : _score / questionCount;
+  List<QuizMistake> get mistakes => List.unmodifiable(_mistakes);
 
   bool isSelectedAnswerCorrect(String answer) =>
       currentQuestion?.isCorrect(answer) ?? false;
@@ -33,7 +37,11 @@ class QuizProvider extends ChangeNotifier {
   void selectAnswer(String answer) {
     if (_status != QuizStatus.ready || hasAnswered) return;
     _selectedAnswer = answer;
-    if (currentQuestion!.isCorrect(answer)) _score++;
+    if (currentQuestion!.isCorrect(answer)) {
+      _score++;
+    } else {
+      _mistakes.add(QuizMistake(question: currentQuestion!, selectedAnswer: answer));
+    }
     notifyListeners();
   }
 
@@ -47,4 +55,10 @@ class QuizProvider extends ChangeNotifier {
     }
     notifyListeners();
   }
+}
+
+class QuizMistake {
+  const QuizMistake({required this.question, required this.selectedAnswer});
+  final QuizQuestionModel question;
+  final String selectedAnswer;
 }
