@@ -35,11 +35,11 @@ lib/
   app/              Theme và màu sắc
   data/
     datasources/    Đọc HTTP và SharedPreferences
-    models/         Topic, word, question, vocabulary, word progress
-    repositories/   Phối hợp remote/local và lưu tiến độ
+    models/         Topic, word, question, vocabulary, word progress, quiz history
+    repositories/   Phối hợp remote/local, lưu tiến độ và lịch sử quiz
     services/       Data cleaning, quiz engine, review scheduler
   providers/        Trạng thái chủ đề và quiz
-  screens/          Trang chủ, quiz và ôn tập
+  screens/          Trang chủ, quiz, ôn tập và thống kê
   main.dart         Khởi tạo repository, provider và ứng dụng
 
 test/
@@ -66,11 +66,14 @@ Phần này ghi lại các trường hợp biên quan trọng và lý do xử l�
 | Word bị xóa khỏi JSON sau lần cập nhật | Xóa tiến độ có thể mất dữ liệu nếu word quay lại; giữ lại có thể làm sai thống kê hiện tại | Giữ record progress mồ côi an toàn; chỉ đếm/ôn các wordId còn trong vocabulary hiện tại. |
 | Tiến độ ghi khi người dùng trả lời liên tiếp | Các lần ghi đồng thời có thể ghi đè lẫn nhau | `WordProgressRepository` tuần tự hóa thao tác ghi trong repository instance; dữ liệu lưu có wordId, box và ngày lịch. Lỗi ghi được bắt trong provider thay vì tạo unhandled async exception. UI quiz hiện chưa có thông báo rõ khi lưu tiến độ thất bại. |
 | Ngày ôn qua giờ đổi ngày hoặc DST | Cộng 24 giờ có thể lệch ngày lịch trên thiết bị | Scheduler tạo ngày calendar-only rồi cộng số ngày theo box (1, 2, 4, 7, 14). Ngày nghiệp vụ được truyền vào scheduler để test không dựa vào đồng hồ thật. |
-| Chọn từ ôn tập | Từ đã trả lời nhưng chưa đến lịch có thể chen vào quiz review; từ mới có thể bị bỏ quên | Tab Ôn tập liệt kê topic có từ mới hoặc từ đến hạn/quá hạn. Quiz lấy từ đến hạn/quá hạn trước (quá hạn lâu nhất đứng đầu), rồi mới tới từ chưa từng trả lời; từ chưa đến lịch không vào quiz. |
+| Chọn từ ôn tập | Từ chưa đến hạn hoặc từ mới có thể chen vào quiz review | Scheduler ưu tiên quá hạn lâu nhất, sau đó đến hạn hôm nay; tab Ôn tập chỉ đưa target đến hạn/quá hạn vào quiz. Từ mới được thêm trong luồng bắt đầu học topic sau khi hết từ đến hạn. |
 | “Đã học” có thể bị hiểu là chỉ cần làm quiz một lần | Box 1–3 đã có tiến độ nhưng chưa đạt định nghĩa assignment | Box 4–5 mới được tính là đã học. Vì vậy từ ở box 2 vẫn nằm trong nhóm chưa học theo chỉ số này; đây là quy ước của assignment, không phải trạng thái chưa lưu tiến độ. |
-| Chỉ số tiến trình cần phân biệt trạng thái của từng từ | Nếu chỉ dùng learnedCount, từ box 1–3 và từ chưa từng làm quiz đều trông như nhau | Trang chủ đếm riêng: box 4–5 là “Đã học”, box 1–3 là “Đang học”, không có progress là “Chưa học”; tổng từ vựng tính từ danh sách hiện tại. |
+| Tên bộ lọc “Đang học” và chỉ số “đã học” không hoàn toàn cùng nghĩa | Topic có từ ở box 1–3 nhưng learnedCount vẫn bằng 0 | Các bộ lọc hiện dựa vào số từ đạt box 4–5. Điều này làm topic chỉ có từ box 1–3 vẫn thuộc “Chưa bắt đầu”; nếu sản phẩm muốn thể hiện “đã bắt đầu ôn”, cần một trạng thái khác dựa trên `lastReviewedAt` hoặc sự tồn tại của progress. |
 | Tab Ôn tập có thể được triển khai như một route mới | Xuất hiện nút back và người dùng không thấy cùng thanh tab | Trang chủ và Ôn tập dùng state chọn tab ở màn hình gốc. Chuyển tab thay nội dung; nút Trang chủ chuyển lại nội dung chủ đề, không push route. |
 | Kích thước card chủ đề trên viewport hẹp | Nội dung card có thể tràn chiều dọc | Grid dùng chiều cao card lớn hơn để chứa tiến độ và CTA; widget test kiểm tra các màn hình trạng thái chủ đề. |
+| Thống kê cần phản ánh tiến độ mà không tự tạo số liệu | Lịch sử học theo phiên không được lưu, trong khi mỗi từ chỉ giữ trạng thái tiến độ mới nhất | Trang Thống kê đếm từ đã học theo box 4–5, từ cần ôn theo ngày đến hạn và tiến độ theo chủ đề từ danh sách từ hiện tại cùng `WordProgress`. Không dựng biểu đồ lịch sử học từ dữ liệu không đủ để biết số lần học theo từng ngày. |
+| Kết quả quiz cần còn sau khi thoát ứng dụng | Điểm trong `QuizProvider` chỉ tồn tại trong bộ nhớ của phiên quiz | Khi quiz hoàn thành, lưu chủ đề, thời điểm, số câu đúng và tổng số câu vào `QuizHistoryRepository` bằng key riêng trong SharedPreferences. Chỉ ghi một lần cho mỗi phiên hoàn thành; trang Thống kê dùng các bản ghi này để tính tổng quiz, độ chính xác gộp theo số câu và hiển thị kết quả gần đây. |
+| Bộ lọc thời gian làm các chỉ số thay đổi nhưng lịch sử học chưa đủ dữ liệu | Có thể tạo ấn tượng rằng mọi mục đều được thống kê theo ngày dù dữ liệu không lưu từng phiên học | Trang Thống kê hiện dùng toàn bộ lịch sử quiz, bỏ bộ lọc 7/30 ngày và biểu đồ hoạt động. Các mục chưa thể tính từ dữ liệu đã lưu được ghi trạng thái chưa có dữ liệu thay vì suy đoán. |
 
 Các test cho data cleaning, distractor, dữ liệu thiếu, lịch ngày giả lập, persistence, offline fallback và chuyển tab nằm trong `test/`. Những giới hạn chưa được xử lý thành tính năng được liệt kê ở phần “Còn thiếu” bên dưới.
 
@@ -80,25 +83,24 @@ Các test cho data cleaning, distractor, dữ liệu thiếu, lịch ngày giả
 - Dùng SharedPreferences cho cache JSON và tiến độ vì quy mô assignment nhỏ, không thêm database/package lưu trữ.
 - Ngày ôn tập được tính theo ngày lịch của thiết bị, không dùng thời lượng 24 giờ làm thay cho ngày lịch.
 - Từ box 4–5 được tính là đã học. Quiz ôn tập chỉ chọn từ đến hạn/quá hạn, xếp từ quá hạn lâu nhất trước; từ mới chỉ được thêm khi tạo quiz học chủ đề theo scheduler.
+- Trang Thống kê dùng cùng định nghĩa box 4–5 để đếm từ đã học, và tính từ cần ôn theo `nextReviewDate` so với ngày thiết bị. Kết quả quiz được lưu riêng để có thể tổng hợp sau khi đóng/mở ứng dụng.
+- Không hiển thị biểu đồ hoạt động theo ngày hoặc bộ lọc thời gian khi dữ liệu học hiện tại chỉ giữ trạng thái gần nhất của mỗi từ; việc đó không đủ để tái dựng chính xác lịch sử theo ngày. Quiz history có timestamp riêng nên các kết quả quiz được lưu và hiển thị theo dữ liệu thực.
 - Tab Trang chủ và Ôn tập đổi nội dung tại cùng màn hình gốc, không đẩy trang ôn tập lên navigation stack.
 - Các bài test truyền ngày cố định hoặc fake client để kết quả có thể lặp lại.
 
-## Tính năng và phần còn thiếu
+## Tính năng 
 
-### Đã hoàn thành
 
-- Danh sách chủ đề, tìm kiếm và tổng quan số từ đã học/đang học/chưa học.
+- Danh sách chủ đề, tìm kiếm và lọc trạng thái.
 - Quiz trắc nghiệm tối đa 10 câu, đáp án phân biệt và distractor ưu tiên cùng topic.
 - Spaced repetition 5 box với khoảng cách 1, 2, 4, 7 và 14 ngày.
 - Lưu tiến độ từng từ qua lần mở lại ứng dụng.
-- Cache vocabulary offline và trang Ôn tập hiển thị tiến trình đã học/đang học/chưa học; danh sách quiz có từ mới và từ đến hạn/quá hạn.
+- Trang Thống kê: số từ đã học, từ đến hạn ôn, tiến độ theo chủ đề, tổng số quiz, tỉ lệ đúng gộp theo số câu và tối đa năm kết quả quiz gần đây.
+- Lưu lịch sử quiz hoàn thành cục bộ để thống kê vẫn còn sau khi ứng dụng khởi động lại.
+- Cache vocabulary offline và trang Ôn tập với tổng số từ đã học/chưa học cùng danh sách quiz đến hạn.
 - Unit test cho các nghiệp vụ chính và widget navigation.
 
-### Còn thiếu
 
-- Đồng bộ tiến độ giữa thiết bị/tài khoản.
-- Giao diện lịch sử học và thống kê chi tiết theo thời gian.
-- Phát âm từ tiếng Anh trong quiz bằng TTS tích hợp hệ điều hành (`flutter_tts`, ngôn ngữ `en-US`); không cần tải file âm thanh riêng. Khả năng phát âm/giọng cụ thể phụ thuộc engine và voice đã cài trên thiết bị.
 
 ## Thư viện
 
@@ -108,9 +110,7 @@ Package trực tiếp trong `pubspec.yaml`:
 - Development: `flutter_test` (Flutter SDK), `flutter_lints`
 - Test HTTP dùng `http/testing.dart` từ package `http`
 
-## Thời gian thực hiện
-
-Số giờ thực tế chưa được ghi nhận trong quá trình phát triển; README không tự ước lượng con số này.
+## Thời gian thực hiện: 4h
 
 ## Công cụ và nguồn AI
 

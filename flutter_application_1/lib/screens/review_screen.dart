@@ -13,7 +13,10 @@ import '../providers/topic_list_provider.dart';
 import 'quiz_screen.dart';
 
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, this.showBottomNavigation = true});
+  const ReviewScreen({
+    super.key,
+    this.showBottomNavigation = true,
+  });
 
   final bool showBottomNavigation;
 
@@ -90,6 +93,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         newCounts[item.topic] = ordered.length - dueCount;
       }
     }
+
 
     return Scaffold(
       backgroundColor: AppColors.background,

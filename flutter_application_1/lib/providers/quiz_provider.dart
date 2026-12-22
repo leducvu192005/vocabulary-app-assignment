@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../data/models/quiz_question_model.dart';
 import '../data/models/word_progress.dart';
 import '../data/repositories/word_progress_repository.dart';
+import '../data/models/quiz_history.dart';
+import '../data/repositories/quiz_history_repository.dart';
 import '../data/services/review_scheduler.dart';
 
 enum QuizStatus { ready, completed, insufficientData }
@@ -11,6 +13,8 @@ class QuizProvider extends ChangeNotifier {
   QuizProvider({
     required List<QuizQuestionModel> questions,
     this.progressRepository,
+    this.historyRepository,
+    this.topicName = '',
     ReviewScheduler? scheduler,
     DateTime Function()? clock,
     this.nextReviewDate,
@@ -23,6 +27,8 @@ class QuizProvider extends ChangeNotifier {
 
   final List<QuizQuestionModel> _questions;
   final WordProgressRepository? progressRepository;
+  final QuizHistoryRepository? historyRepository;
+  final String topicName;
   final ReviewScheduler _scheduler;
   final DateTime Function() _clock;
   final DateTime? nextReviewDate;
@@ -33,6 +39,7 @@ class QuizProvider extends ChangeNotifier {
   String? _selectedAnswer;
   int _score = 0;
   final List<QuizMistake> _mistakes = [];
+  bool _historySaved = false;
 
   QuizStatus get status => _status;
   List<QuizQuestionModel> get questions => _questions;
@@ -81,11 +88,31 @@ class QuizProvider extends ChangeNotifier {
     if (_status != QuizStatus.ready || !hasAnswered) return;
     if (_currentIndex + 1 >= _questions.length) {
       _status = QuizStatus.completed;
+      _saveHistory();
     } else {
       _currentIndex++;
       _selectedAnswer = null;
     }
     notifyListeners();
+  }
+
+  Future<void> _saveHistory() async {
+    if (_historySaved || historyRepository == null) return;
+    _historySaved = true;
+    try {
+      await historyRepository!.save(
+        QuizHistory(
+          id: '${_clock().microsecondsSinceEpoch}-${topicName.hashCode}',
+          topicName: topicName,
+          completedAt: _clock(),
+          correctAnswers: _score,
+          questionCount: questionCount,
+        ),
+      );
+    } catch (error) {
+      _persistenceError = 'Không lưu được lịch sử quiz: $error';
+      notifyListeners();
+    }
   }
 }
 

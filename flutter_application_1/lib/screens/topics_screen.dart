@@ -9,6 +9,8 @@ import '../providers/quiz_provider.dart';
 import '../providers/topic_list_provider.dart';
 import 'quiz_screen.dart';
 import 'review_screen.dart';
+import 'statistics_screen.dart';
+import '../data/repositories/quiz_history_repository.dart';
 
 const _topicPalettes = [
   _TopicPalette(
@@ -54,6 +56,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
   final _searchController = TextEditingController();
   String _query = '';
   bool _showReview = false;
+  bool _showStatistics = false;
 
   @override
   void initState() {
@@ -77,7 +80,9 @@ class _TopicsScreenState extends State<TopicsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: _showReview
+              child: _showStatistics
+                  ? const StatisticsScreen()
+                  : _showReview
                   ? const ReviewScreen(showBottomNavigation: false)
                   : switch (provider.status) {
                       TopicListStatus.loading => const _LoadingState(),
@@ -103,8 +108,19 @@ class _TopicsScreenState extends State<TopicsScreen> {
             ),
             _BottomNavigation(
               reviewSelected: _showReview,
-              onHome: () => setState(() => _showReview = false),
-              onReview: () => setState(() => _showReview = true),
+              statisticsSelected: _showStatistics,
+              onHome: () => setState(() {
+                _showReview = false;
+                _showStatistics = false;
+              }),
+              onReview: () => setState(() {
+                _showReview = true;
+                _showStatistics = false;
+              }),
+              onStatistics: () => setState(() {
+                _showReview = false;
+                _showStatistics = true;
+              }),
             ),
           ],
         ),
@@ -286,7 +302,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
         ...candidateWords,
       ],
       wordOrder: candidateWords.map((word) => word.id).toList(),
-      maxQuestionCount: candidateWords.length,
+      maxQuestionCount: QuizEngine.maxQuestions,
     );
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -294,6 +310,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
           create: (_) => QuizProvider(
             questions: questions,
             progressRepository: progressRepository,
+            historyRepository: QuizHistoryRepository(),
+            topicName: item.topic.name,
             scheduler: scheduler,
           ),
           child: QuizScreen(topicName: item.topic.name),
@@ -519,8 +537,9 @@ class _TopicTile extends StatelessWidget {
     final progress = words == 0 ? 0.0 : (learned / words).clamp(0.0, 1.0);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -555,23 +574,32 @@ class _TopicTile extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            const SizedBox(height: 35),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                label: Text(
-                  words == 0 ? 'Chưa có từ khả dụng' : 'Bắt đầu kiểm tra',
-                ),
-                icon: words == 0 ? null : const Icon(Icons.play_arrow_rounded),
-                onPressed: words == 0 ? null : onTap,
+            if (words > 0) ...[
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
               ),
-            ),
+            ],
+            if (words > 0) ...[
+              const SizedBox(height: 25),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  label: Text(
+                    words == 0 ? 'Chưa có từ khả dụng' : 'Bắt đầu kiểm tra',
+                  ),
+                  icon: words == 0
+                      ? null
+                      : const Icon(Icons.play_arrow_rounded),
+                  onPressed: words == 0 ? null : onTap,
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 5),
+              const Text('Chưa có từ khả dụng'),
+            ],
           ],
         ),
       ),
@@ -682,13 +710,17 @@ class _MessageState extends StatelessWidget {
 class _BottomNavigation extends StatelessWidget {
   const _BottomNavigation({
     required this.reviewSelected,
+    required this.statisticsSelected,
     required this.onHome,
     required this.onReview,
+    required this.onStatistics,
   });
 
   final bool reviewSelected;
+  final bool statisticsSelected;
   final VoidCallback onHome;
   final VoidCallback onReview;
+  final VoidCallback onStatistics;
 
   @override
   Widget build(BuildContext context) {
@@ -704,7 +736,7 @@ class _BottomNavigation extends StatelessWidget {
           _NavItem(
             icon: Icons.home_rounded,
             label: 'Trang chủ',
-            selected: !reviewSelected,
+            selected: !reviewSelected && !statisticsSelected,
             onTap: onHome,
           ),
           _NavItem(
@@ -712,6 +744,12 @@ class _BottomNavigation extends StatelessWidget {
             label: 'Ôn tập',
             selected: reviewSelected,
             onTap: onReview,
+          ),
+          _NavItem(
+            icon: Icons.bar_chart_rounded,
+            label: 'Thống kê',
+            selected: statisticsSelected,
+            onTap: onStatistics,
           ),
         ],
       ),
